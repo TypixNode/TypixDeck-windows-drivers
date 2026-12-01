@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: MIT
+#include <winver.h>
+#include <ntverp.h>
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION    0,1,0,0
+ PRODUCTVERSION 0,1,0,0
+ FILEFLAGSMASK  VS_FFI_FILEFLAGSMASK
+ FILEFLAGS      0
+ FILEOS         VOS_NT_WINDOWS32
+ FILETYPE       VFT_DRV
+ FILESUBTYPE    VFT2_DRV_SYSTEM
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "TypixNode"
+            VALUE "FileDescription",  "TypixDeck STC3117 battery (battery class miniport)"
+            VALUE "FileVersion",      "0.1.0.0"
+            VALUE "InternalName",     "stc3117batt.sys"
+            VALUE "LegalCopyright",   "Copyright (c) 2026 TypixNode, MIT License"
+            VALUE "OriginalFilename", "stc3117batt.sys"
+            VALUE "ProductName",      "TypixDeck Windows drivers"
+            VALUE "ProductVersion",   "0.1.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

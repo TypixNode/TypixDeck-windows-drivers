@@ -1,0 +1,89 @@
+; SPDX-License-Identifier: MIT
+; Copyright (c) 2026 TypixNode
+;
+; TypixDeck battery: STC3117 fuel gauge -> Windows battery (battery class miniport), ARM64.
+;
+; Root\TypixDeckStc3117 : root-enumerated device (tools\install.ps1 creates it). The gauge has
+;                         no ACPI node on rpi5-uefi; the driver bit-bangs I2C on RP1 GPIO38/39
+;                         (the CM5 SDA0/SCL0 pins) and polls.
+; Battery class sections follow Microsoft's simbatt sample INF (Include=battery.inf,
+; Needs=Battery_Inst brings in battc.sys).
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Battery
+ClassGuid   = {72631e54-78a4-11d0-bcf7-00aa00b7b32a}
+Provider    = %ProviderName%
+CatalogFile = stc3117batt.cat
+DriverVer   = 12/01/2026,0.1.0.0
+PnpLockdown = 1
+
+[Manufacturer]
+%MfgName% = Models,NTarm64.10.0
+
+[Models.NTarm64.10.0]
+%DeviceDesc% = Stc3117_Install, Root\TypixDeckStc3117
+
+[SourceDisksNames]
+1 = %DiskName%,,,
+
+[SourceDisksFiles]
+stc3117batt.sys = 1
+
+[DestinationDirs]
+Stc3117_CopyFiles = 13
+
+[Stc3117_Install.NT]
+CopyFiles = Stc3117_CopyFiles
+Include   = battery.inf
+Needs     = Battery_Inst
+
+[Stc3117_CopyFiles]
+stc3117batt.sys
+
+[Stc3117_Install.NT.HW]
+AddReg = Stc3117_HW_AddReg
+
+[Stc3117_HW_AddReg]
+; SYSTEM and Administrators: full; users and app containers: read (battery queries)
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;AU)(A;;GR;;;S-1-15-2-1)"
+
+[Stc3117_Install.NT.Services]
+AddService = Stc3117Batt,0x00000002,Stc3117_Service
+
+[Stc3117_Service]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\stc3117batt.sys
+AddReg         = Stc3117_Params
+
+[Stc3117_Params]
+; 0x00010003 = REG_DWORD, keep an existing value (tuning survives reinstall)
+HKR,Parameters,Disable,0x00010003,0
+HKR,Parameters,Rp1Bar1High,0x00010003,0x1f
+HKR,Parameters,Rp1Bar1Low,0x00010003,0
+HKR,Parameters,HalfPeriodUs,0x00010003,5
+HKR,Parameters,PollIntervalSec,0x00010003,5
+HKR,Parameters,StaleSeconds,0x00010003,300
+HKR,Parameters,DesignCapacityMah,0x00010003,2400
+HKR,Parameters,NominalVoltageMv,0x00010003,3700
+HKR,Parameters,SenseMicroOhm,0x00010003,10000
+HKR,Parameters,RintMilliOhm,0x00010003,140
+HKR,Parameters,ChargeThresholdMa,0x00010003,20
+HKR,Parameters,OnlineThresholdMa,0x00010003,80
+HKR,Parameters,UseVoltageEstimate,0x00010003,1
+HKR,Parameters,AcceptI2c6Function,0x00010003,1
+
+[Stc3117_Install.NT.Wdf]
+KmdfService = Stc3117Batt, Stc3117_WdfSection
+
+[Stc3117_WdfSection]
+KmdfLibraryVersion = 1.15
+
+[Strings]
+ProviderName = "TypixNode"
+MfgName      = "TypixNode"
+DiskName     = "TypixDeck battery driver disk"
+DeviceDesc   = "TypixDeck battery (STC3117 fuel gauge, experimental)"
+ServiceDesc  = "TypixDeck STC3117 battery"
