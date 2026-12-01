@@ -75,7 +75,10 @@ typedef struct _DEVICE_CONTEXT {
     GT_SPB Spb;
     UCHAR Addr;
     BOOLEAN ChipOk;
-    BOOLEAN GuardArmed;
+    BOOLEAN GuardArmed;         // StartGuard is raised for this start; GuardComplete lowers it
+    BOOLEAN SafeMode;           // StartGuard was >= 2: no hardware access this boot
+    ULONG GuardAtStart;         // StartGuard as read at start
+    ULONG GuardClearValue;      // written by GuardComplete: 0 (hardware start) or 1 (safe mode)
     USHORT ResX, ResY;
     VHFHANDLE Vhf;
 

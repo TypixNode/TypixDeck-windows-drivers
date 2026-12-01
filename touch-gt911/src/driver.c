@@ -19,7 +19,19 @@ EVT_WDF_DEVICE_SELF_MANAGED_IO_CLEANUP GtEvtSelfManagedIoCleanup;
 KSTART_ROUTINE GtThread;
 EXT_CALLBACK GtTimerCallback;
 
+// Crash guard (registry value StartGuard = number of consecutive starts that
+// touched hardware and did not reach GT_GUARD_CLEAR_SECONDS):
+//   0, 1  start normally; write StartGuard + 1 before touching hardware,
+//         write 0 once the start has run GT_GUARD_CLEAR_SECONDS (or the
+//         transport/probe failed cleanly, or the device stopped cleanly).
+//   >= 2  safe mode for this boot: no hardware access. After
+//         GT_GUARD_CLEAR_SECONDS (or a clean stop) write 1, so the next boot
+//         retries the hardware once; if that retry also dies the value is 2
+//         again and the boot after it is safe again.
+// One unrelated crash (another driver, power loss) therefore costs nothing;
+// two in a row cost one boot without touch, never more.
 #define GT_GUARD_CLEAR_SECONDS 30
+#define GT_GUARD_SAFE_MODE 2
 
 // ---------------------------------------------------------------- registry
 
@@ -68,6 +80,23 @@ static VOID SetGuard(ULONG Value)
     (void)WdfRegistryAssignULong(key, &n, Value);
     (void)ZwFlushKey(WdfRegistryWdmGetHandle(key));
     WdfRegistryClose(key);
+}
+
+// The armed start has proved itself (ran GT_GUARD_CLEAR_SECONDS, failed cleanly
+// or stopped cleanly): store the value chosen at start (0 after a hardware
+// start, 1 after a safe-mode boot).
+static VOID GuardComplete(PDEVICE_CONTEXT Ctx)
+{
+    if (!Ctx->GuardArmed) return;
+    SetGuard(Ctx->GuardClearValue);
+    Ctx->GuardArmed = FALSE;
+    if (Ctx->SafeMode) {
+        WCHAR text[160];
+        RtlStringCchPrintfW(text, ARRAYSIZE(text),
+                            L"safe mode this boot after %u incomplete starts; StartGuard lowered to 1, "
+                            L"hardware will be retried next boot", Ctx->GuardAtStart);
+        GtDiagString(Ctx, L"DiagState", text);
+    }
 }
 
 static VOID ReadConfig(PDEVICE_CONTEXT Ctx)
@@ -175,12 +204,12 @@ VOID GtLog(PDEVICE_CONTEXT Ctx, PCSTR Format, ...)
     if (!Ctx->LogFile || Ctx->LogBytes > 4 * 1024 * 1024 || KeGetCurrentIrql() != PASSIVE_LEVEL) return;
     KeQuerySystemTimePrecise(&now);
     RtlStringCbPrintfA(line, sizeof(line), "%I64d ", (now.QuadPart - Ctx->StartTime.QuadPart) / 10000);
-    RtlStringCbLengthA(line, sizeof(line), &len);
+    if (!NT_SUCCESS(RtlStringCbLengthA(line, sizeof(line), &len))) return;
     va_start(ap, Format);
     RtlStringCbVPrintfA(line + len, sizeof(line) - len - 2, Format, ap);
     va_end(ap);
     RtlStringCbCatA(line, sizeof(line), "\r\n");
-    RtlStringCbLengthA(line, sizeof(line), &len);
+    if (!NT_SUCCESS(RtlStringCbLengthA(line, sizeof(line), &len))) return;
     if (NT_SUCCESS(ZwWriteFile(Ctx->LogFile, NULL, NULL, NULL, &iosb, line, (ULONG)len, NULL, NULL)))
         Ctx->LogBytes += (ULONG)len;
 }
@@ -322,9 +351,9 @@ static VOID GtPoll(PDEVICE_CONTEXT Ctx)
         down[i].Y = Scale(y, ry, GT_HID_MAX_Y);
         if (Ctx->LogFile) {
             size_t len;
-            RtlStringCbLengthA(line, sizeof(line), &len);
-            RtlStringCbPrintfA(line + len, sizeof(line) - len, " id%u raw=%u,%u hid=%u,%u",
-                               down[i].Id, down[i].RawX, down[i].RawY, down[i].X, down[i].Y);
+            if (NT_SUCCESS(RtlStringCbLengthA(line, sizeof(line), &len)))
+                RtlStringCbPrintfA(line + len, sizeof(line) - len, " id%u raw=%u,%u hid=%u,%u",
+                                   down[i].Id, down[i].RawX, down[i].RawY, down[i].X, down[i].Y);
         }
     }
     if (n || Ctx->PrevCount) {
@@ -349,7 +378,7 @@ _Use_decl_annotations_
 VOID GtTimerCallback(PEX_TIMER Timer, PVOID Context)
 {
     UNREFERENCED_PARAMETER(Timer);
-    KeSetEvent(&((PDEVICE_CONTEXT)Context)->TickEvent, IO_NO_INCREMENT, FALSE);
+    if (Context) KeSetEvent(&((PDEVICE_CONTEXT)Context)->TickEvent, IO_NO_INCREMENT, FALSE);
 }
 
 _Use_decl_annotations_
@@ -376,10 +405,9 @@ VOID GtThread(PVOID Context)
         if (ctx->ChipOk) GtPoll(ctx);
 
         KeQuerySystemTimePrecise(&now);
-        if (ctx->GuardArmed && now.QuadPart - ctx->StartTime.QuadPart > GT_GUARD_CLEAR_SECONDS * 10000000LL) {
-            SetGuard(0);
-            ctx->GuardArmed = FALSE;
-        }
+        if (ctx->GuardArmed && now.QuadPart - ctx->StartTime.QuadPart > GT_GUARD_CLEAR_SECONDS * 10000000LL)
+            GuardComplete(ctx);
+        if (!ctx->ChipOk && !ctx->GuardArmed) break;   // safe mode: the timer was the only job
         if (now.QuadPart - ctx->LastDiagFlush > 2 * 10000000LL) {
             ctx->LastDiagFlush = now.QuadPart;
             GtDiagULong(ctx, L"DiagPolls", ctx->Polls);
@@ -445,16 +473,36 @@ NTSTATUS GtEvtSelfManagedIoInit(WDFDEVICE Device)
     GtDiagString(ctx, L"DiagState", L"starting");
     if (ctx->Cfg.Disable) { GtDiagString(ctx, L"DiagState", L"disabled by registry (Disable=1)"); return STATUS_SUCCESS; }
 
-    // Crash guard: if the previous start did not survive 30 s, do not touch hardware.
+    // Crash guard (see GT_GUARD_SAFE_MODE at the top of this file).
+    ctx->GuardAtStart = 0;
     if (NT_SUCCESS(OpenParams(&key))) {
-        ULONG guard = QueryULong(key, L"StartGuard", 0);
+        ctx->GuardAtStart = QueryULong(key, L"StartGuard", 0);
         WdfRegistryClose(key);
-        if (guard) {
-            GtDiagString(ctx, L"DiagState", L"safe mode: previous start did not complete (set StartGuard=0 to retry)");
-            return STATUS_SUCCESS;
-        }
     }
-    SetGuard(1);
+    GtDiagULong(ctx, L"DiagStartGuardAtStart", ctx->GuardAtStart);
+    if (ctx->GuardAtStart >= GT_GUARD_SAFE_MODE) {
+        WCHAR text[160];
+        WDFKEY dk;
+        ULONG boots = 0;
+        if (NT_SUCCESS(OpenParams(&dk))) { boots = QueryULong(dk, L"DiagSafeModeBoots", 0); WdfRegistryClose(dk); }
+        GtDiagULong(ctx, L"DiagSafeModeBoots", boots + 1);
+        RtlStringCchPrintfW(text, ARRAYSIZE(text),
+                            L"safe mode this boot after %u incomplete starts; hardware not touched; "
+                            L"will retry next boot (after %u s)", ctx->GuardAtStart, GT_GUARD_CLEAR_SECONDS);
+        GtDiagString(ctx, L"DiagState", text);
+        // No hardware access. The thread only runs the guard timer (ChipOk stays FALSE).
+        ctx->SafeMode = TRUE;
+        ctx->GuardClearValue = GT_GUARD_SAFE_MODE - 1;
+        ctx->GuardArmed = TRUE;
+        status = ThreadStart(ctx);
+        GtDiagULong(ctx, L"DiagThreadStatus", (ULONG)status);
+        if (!NT_SUCCESS(status)) GuardComplete(ctx);   // no timer: do not stay stuck in safe mode
+        return STATUS_SUCCESS;
+    }
+    if (ctx->GuardAtStart)
+        GtDiagString(ctx, L"DiagState", L"starting (previous start did not complete; one more incomplete start enables safe mode)");
+    SetGuard(ctx->GuardAtStart + 1);
+    ctx->GuardClearValue = 0;
     ctx->GuardArmed = TRUE;
 
     LogOpen(ctx);
@@ -466,8 +514,7 @@ NTSTATUS GtEvtSelfManagedIoInit(WDFDEVICE Device)
     GtDiagULong(ctx, L"DiagOpenStatus", (ULONG)status);
     if (!NT_SUCCESS(status)) {
         GtLog(ctx, "transport open failed 0x%08X", status);
-        SetGuard(0);
-        ctx->GuardArmed = FALSE;
+        GuardComplete(ctx);
         return STATUS_SUCCESS;   // stay loaded for diagnostics
     }
     if (ctx->Backend == GtBackendSpb) ctx->Addr = 0;   // address comes from the connection
@@ -475,8 +522,7 @@ NTSTATUS GtEvtSelfManagedIoInit(WDFDEVICE Device)
     status = GtProbe(ctx);
     if (!NT_SUCCESS(status)) {
         GtLog(ctx, "probe failed 0x%08X", status);
-        SetGuard(0);
-        ctx->GuardArmed = FALSE;
+        GuardComplete(ctx);
         return STATUS_SUCCESS;
     }
     status = HidStart(ctx);
@@ -498,7 +544,7 @@ _Use_decl_annotations_
 NTSTATUS GtEvtSelfManagedIoRestart(WDFDEVICE Device)
 {
     PDEVICE_CONTEXT ctx = GtGetContext(Device);
-    if (ctx->ChipOk) (void)ThreadStart(ctx);
+    if (ctx->ChipOk || ctx->GuardArmed) (void)ThreadStart(ctx);
     return STATUS_SUCCESS;
 }
 
@@ -512,7 +558,7 @@ VOID GtEvtSelfManagedIoCleanup(WDFDEVICE Device)
     else Rp1Close(ctx);
     GtLog(ctx, "stopped");
     LogClose(ctx);
-    if (ctx->GuardArmed) { SetGuard(0); ctx->GuardArmed = FALSE; }
+    GuardComplete(ctx);   // clean stop: the start did not crash the machine
     GtDiagString(ctx, L"DiagState", L"stopped");
 }
 

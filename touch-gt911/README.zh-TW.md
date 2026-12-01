@@ -19,8 +19,10 @@ ARM64 26200，damian5466/rpi5-uefi 21c5034 ＋
 [rpi-windows-arm64-drivers](https://github.com/eggfly/rpi-windows-arm64-drivers) 的
 `uefi/edk2-platforms-cm5-wifi-base.patch` ＋（尚未公開的）RP1 DPI GOP 修補，ACPI 模式，
 damian5466 的「experimental」RP1 驅動（Pi5Gpio、Pi5I2c），驅動版本 0.1.0.1，測試簽章。
-那一版預設開著觸控記錄檔；0.1.0.2（本原始碼）只改了記錄檔預設（關閉、換路徑）並會自動建立
-記錄檔目錄，已編譯但還沒在實機上跑過。
+那一版預設開著觸控記錄檔；0.1.0.2 改了記錄檔預設（關閉、換路徑）並會自動建立記錄檔目錄。
+0.1.0.3（本原始碼）讓當機保護會自己復原（見[當機保護](#當機保護startguard)）：0.1.0.1、0.1.0.2
+只要驅動啟動後 30 秒內整台機器當掉一次（就算是別的驅動造成的），就會永遠停在安全模式。
+0.1.0.2、0.1.0.3 都已編譯，但還沒在實機上跑過。
 
 | 功能 | 狀態 |
 |---|---|
@@ -70,8 +72,9 @@ Y 0–767 含實體尺寸）、scan time（100 µs）、contact count；feature 
 Contact Count Maximum（5）。抬起的手指會再送一次 tip 清除的報告。GT911 座標從晶片
 設定的解析度縮放到 1024x768，可選擇 swap／invert。
 
-保護機制：如果上一次啟動沒撐過 30 秒，下一次就完全不碰硬體（`StartGuard`）；
-`Disable = 1` 讓驅動載入但什麼都不做，不用解除安裝。
+保護機制：連續兩次啟動都沒撐過 30 秒，下一次開機就完全不碰硬體，之後會自己再試
+（`StartGuard`，見[當機保護](#當機保護startguard)）；`Disable = 1` 讓驅動載入但什麼都不做，
+不用解除安裝。
 
 ## 需求
 
@@ -122,13 +125,42 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\install.ps1 -Uninstall
 | `LogContacts`、`LogPath` | 0、`\??\C:\ProgramData\Gt911Touch\contacts.log` | 1 = 每筆觸控報告附加到記錄檔（滿 4 MB 停止）。`LogPath` 是 NT 格式的 REG_SZ；最後一層目錄不存在時驅動會自己建；檔案仍開不了就不記錄（看 `DiagLogStatus`） |
 | `ForcePinClaim` | 0 | 就算 GPIO10/11 被選成別的功能也硬接手 |
 | `Disable` | 0 | 1 = 載入但不做事 |
-| `StartGuard` | - | 啟動中為 1；下次啟動時若仍是 1 就進安全模式。設 0 重試 |
+| `StartGuard` | - | 由驅動寫入：連續幾次「碰了硬體卻沒撐過 30 秒」的啟動（0–2）。2 = 只有下一次開機進安全模式。見[當機保護](#當機保護startguard) |
 
 驅動在同一個機碼寫 `Diag*` 值：`DiagState`、`DiagAck5D`、`DiagAck14`、`DiagProductId`、
 `DiagFwVersion`、`DiagResX/Y`、`DiagSensorId`、`DiagConfigVersion`、`DiagTouchNumber`、
 `DiagModuleSwitch1`、腳位快照（`DiagBoot*`、`DiagClaimed*`、`DiagNoAck*`、`DiagErr*`：
 GPIO10/11/27 的 CTRL／STATUS／PAD 與 RIO IN／OE／OUT）、`DiagPolls`、`DiagReports`、
-`DiagI2cErrors`、`DiagXferUs`、`DiagVhfStatus`、`DiagLogStatus`（只有 `LogContacts` = 1 時）。
+`DiagI2cErrors`、`DiagXferUs`、`DiagVhfStatus`、`DiagLogStatus`（只有 `LogContacts` = 1 時）、
+`DiagStartGuardAtStart`（這次啟動時讀到的 `StartGuard`）、`DiagSafeModeBoots`（累計幾次啟動進了安全模式）。
+
+### 當機保護（`StartGuard`）
+
+root 模式下驅動直接寫 RP1 暫存器，寫錯可能在開機時讓整台機器藍屏。為了讓這種機器還開得起來，
+又不會因為一次不相干的當機就讓使用者永遠沒有觸控，`StartGuard` 記錄「連續幾次碰了硬體卻沒撐過
+30 秒」的啟動：
+
+| 啟動時的 `StartGuard` | 驅動做什麼 | 之後的值 |
+|---|---|---|
+| 0 或 1 | 先寫入 `StartGuard + 1`（立刻寫入磁碟），再開匯流排、偵測晶片、開始回報 | 跑滿 30 秒、匯流排／偵測正常失敗、或裝置正常停止時寫 0；機器先當掉就停在 1 或 2 |
+| 2（或以上） | **安全模式**：這次開機不碰硬體、沒有觸控。`DiagState` = `safe mode this boot after N incomplete starts; hardware not touched; will retry next boot`，`DiagSafeModeBoots` 加 1 | 30 秒後（或正常停止時）寫 1；機器先當掉就停在 2 |
+
+所以一個每次開機都讓機器當掉的驅動，會進入這個循環：
+
+1. 第 1 次開機：0 → 1，碰硬體，當機
+2. 第 2 次開機：1 → 2，碰硬體，當機
+3. 第 3 次開機：安全模式，不碰硬體，機器正常開起來；30 秒後 → 1
+4. 第 4 次開機：1 → 2，碰硬體，當機
+5. 第 5 次開機：同第 3 次，以此類推
+
+從第 3 次開機起，每兩次就有一次驅動完全不碰硬體、能正常開機，可以趁機設 `Disable = 1` 或解除安裝。
+一次不相干的當機（別的驅動、斷電）只會留下 `StartGuard` = 1，下次開機照常啟動；連續兩次也只少一次
+開機的觸控，之後驅動自己會再試，不需要手動重設。
+
+復原：想馬上重試、不等下一次開機，就把 `StartGuard` 設 0，再重啟裝置
+（`pnputil /restart-device "ROOT\HIDCLASS\0000"`）或重開機。要讓驅動完全不碰硬體就設 `Disable` = 1。
+0.1.0.1／0.1.0.2 只要 `StartGuard` 不是 0 就永遠停在安全模式；在這種機器上裝 0.1.0.3，下次啟動會
+重試一次硬體（舊的 1 算一次未完成的啟動）。
 
 若晶片有應答但 Sensor_ID 是 0xFF 或解析度是 0，表示它以異常狀態開機（重置時 INT 為高），
 驅動會在 `DiagState` 寫明，不會嘗試重置。

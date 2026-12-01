@@ -96,6 +96,10 @@ NTSTATUS SpbTransfer(PDEVICE_CONTEXT Ctx, const UCHAR *Write, ULONG WriteLength,
         SPB_TRANSFER_LIST_INIT(&seq.List, 2);
         seq.List.Transfers[0] = SPB_TRANSFER_LIST_ENTRY_INIT_SIMPLE(
             SpbTransferDirectionToDevice, 0, (PVOID)Write, WriteLength);
+        // SPB_TRANSFER_LIST_AND_ENTRIES(2) reserves the second entry behind the
+        // one-element Transfers[] array (the documented pattern); /analyze
+        // cannot see that and reports C6201.
+#pragma warning(suppress: 6201)
         seq.List.Transfers[1] = SPB_TRANSFER_LIST_ENTRY_INIT_SIMPLE(
             SpbTransferDirectionFromDevice, 0, Read, ReadLength);
         WDF_MEMORY_DESCRIPTOR_INIT_BUFFER(&mem, &seq, sizeof(seq));
