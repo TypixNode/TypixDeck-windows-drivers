@@ -1,0 +1,85 @@
+; SPDX-License-Identifier: MIT
+; Goodix GT911 touch controller -> HID touch screen (VHF source driver), ARM64.
+;
+; Root\TypixDeckGt911 : root-enumerated device (tools\install.ps1 creates it);
+;                       bit-banged I2C on RP1 GPIO10/11 (TypixDeck CM5 carrier), polling.
+; ACPI\TPDK0911       : ACPI node with I2cSerialBusV2 + GpioInt (uefi\ in the repository), SPB transport.
+;                       UNTESTED: needs a firmware with that node.
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = HIDClass
+ClassGuid   = {745a17a0-74d3-11d0-b6fe-00a0c90f57da}
+Provider    = %ProviderName%
+CatalogFile = gt911touch.cat
+DriverVer   = 12/01/2026,0.1.0.2
+PnpLockdown = 1
+
+[Manufacturer]
+%MfgName% = Models,NTarm64.10.0
+
+[Models.NTarm64.10.0]
+%DeviceDesc.Root% = Gt911_Install, Root\TypixDeckGt911
+%DeviceDesc.Acpi% = Gt911_Install, ACPI\TPDK0911
+
+[SourceDisksNames]
+1 = %DiskName%,,,
+
+[SourceDisksFiles]
+gt911touch.sys = 1
+
+[DestinationDirs]
+Gt911_CopyFiles = 13
+
+[Gt911_Install.NT]
+CopyFiles = Gt911_CopyFiles
+
+[Gt911_CopyFiles]
+gt911touch.sys
+
+[Gt911_Install.NT.HW]
+AddReg = Gt911_HW_AddReg
+
+[Gt911_HW_AddReg]
+; Virtual HID Framework sits below the source driver
+HKR,,"LowerFilters",0x00010000,"vhf"
+
+[Gt911_Install.NT.Services]
+AddService = Gt911Touch,0x00000002,Gt911_Service
+
+[Gt911_Service]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\gt911touch.sys
+AddReg         = Gt911_Params
+
+[Gt911_Params]
+; 0x00010003 = REG_DWORD, keep an existing value (tuning survives reinstall)
+HKR,Parameters,Rp1Bar1High,0x00010003,0x1f
+HKR,Parameters,Rp1Bar1Low,0x00010003,0
+HKR,Parameters,I2cAddress,0x00010003,0
+HKR,Parameters,HalfPeriodUs,0x00010003,2
+HKR,Parameters,PollIntervalMs,0x00010003,10
+HKR,Parameters,IdlePollIntervalMs,0x00010003,20
+HKR,Parameters,SwapXY,0x00010003,0
+HKR,Parameters,InvertX,0x00010003,0
+HKR,Parameters,InvertY,0x00010003,0
+HKR,Parameters,PhysWidthTenthMm,0x00010003,644
+HKR,Parameters,PhysHeightTenthMm,0x00010003,483
+HKR,Parameters,LogContacts,0x00010003,0
+HKR,Parameters,Disable,0x00010003,0
+
+[Gt911_Install.NT.Wdf]
+KmdfService = Gt911Touch, Gt911_WdfSection
+
+[Gt911_WdfSection]
+KmdfLibraryVersion = 1.15
+
+[Strings]
+ProviderName     = "TypixNode"
+MfgName          = "Goodix"
+DiskName         = "GT911 touch driver disk"
+DeviceDesc.Root  = "GT911 touch controller (RP1 GPIO, experimental)"
+DeviceDesc.Acpi  = "GT911 touch controller (I2C, experimental)"
+ServiceDesc      = "GT911 touch controller"

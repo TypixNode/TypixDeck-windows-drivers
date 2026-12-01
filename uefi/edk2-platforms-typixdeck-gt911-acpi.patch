@@ -1,0 +1,39 @@
+diff --git a/Platform/RaspberryPi/RPi5/AcpiTables/Rp1Peripherals.asi b/Platform/RaspberryPi/RPi5/AcpiTables/Rp1Peripherals.asi
+index 673eee5..57802da 100644
+--- a/Platform/RaspberryPi/RPi5/AcpiTables/Rp1Peripherals.asi
++++ b/Platform/RaspberryPi/RPi5/AcpiTables/Rp1Peripherals.asi
+@@ -155,7 +155,9 @@ Device (DMA0) {
+   }
+ 
+ RP1_HEADER_I2C (I2C0, 0, RP1_I2C0_BASE, 0x7, 8, 9)
+-RP1_HEADER_I2C (I2C1, 1, RP1_I2C1_BASE, 0x8, 2, 3)
++// TypixDeck: GPIO2/3 carry DPI video (B-channel) on this carrier, the GT911 touch
++// controller sits on GPIO10/11 (RP1 alt3 = I2C1 SDA/SCL, pinctrl-rp1.c PIN(10/11)).
++RP1_HEADER_I2C (I2C1, 1, RP1_I2C1_BASE, 0x8, 10, 11)
+ RP1_HEADER_I2C (I2C2, 2, RP1_I2C2_BASE, 0x9, 4, 5)
+ RP1_HEADER_I2C (I2C3, 3, RP1_I2C3_BASE, 0xA, 6, 7)
+ 
+@@ -168,6 +170,23 @@ RP1_SIMPLE_DEVICE (I2C5, "RPI0005", 0x5,
+ RP1_SIMPLE_DEVICE (I2C6, "RPI0005", 0x6,
+   "RP1 I2C controller 6", RP1_I2C6_BASE, 0x1000, 0xD)
+ 
++// TypixDeck: Goodix GT911 capacitive touch, 1024x768 (touch-gt911 in
++// TypixDeck-windows-drivers binds ACPI\TPDK0911). 0x5D is the address the ESP32
++// co-processor selects when it resets the chip (INT low during reset).
++// TP_INT reaches RP1 GPIO27 through an analog mux (MUX_SEL = 0, Pi side).
++Device (TPD0) {
++  Name (_HID, "TPDK0911")
++  Name (_UID, 0)
++  Name (_DDN, "Goodix GT911 touch controller")
++  Name (_DEP, Package () { \_SB.RP1B.I2C1, \_SB.RP1B.GPI0 })
++  Method (_STA) { Return (\_SB.RP1B._STA ()) }
++  Name (_CRS, ResourceTemplate () {
++    I2cSerialBusV2 (0x5D, ControllerInitiated, 400000, AddressingMode7Bit,
++                    "\\_SB.RP1B.I2C1", 0, ResourceConsumer,,)
++    GpioInt (Edge, ActiveLow, Exclusive, PullUp, 0, "\\_SB.RP1B.GPI0",) { 27 }
++  })
++}
++
+ // GPIO-managed chip selects remain asserted across FIFO refill gaps.
+ Device (SPI0) {
+   RP1_DEVICE_INFO ("RPI0006", 0, "RP1 header SPI0 controller")

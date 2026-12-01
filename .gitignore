@@ -1,0 +1,27 @@
+# build.ps1 output and intermediates
+/Build/
+Build*/
+.work/
+*.obj
+*.res
+*.pdb
+*.sys
+*.cat
+*.lib
+*.exp
+*.ilk
+
+# UEFI build tree / images
+uefi_build/
+*.fd
+
+# traces and logs that may contain device details
+*.etl
+*.log
+
+# editors / OS
+.vs/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
