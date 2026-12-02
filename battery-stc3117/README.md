@@ -10,9 +10,11 @@ battery: percentage and charging / discharging state in the taskbar,
 `GetSystemPowerStatus`, `Win32_Battery`, `powercfg /batteryreport`.
 No user-mode component, no scheduled task.
 
-> **Status: compiled only.** Built with WDK 10.0.26100 (`/W4 /WX`: 0 errors,
-> 0 warnings; `-Analyze`: 0 warnings). **Not yet run on a device.** Every
-> statement below about runtime behaviour is the design, not a measurement.
+> **Status: works on the device while charging** (0.1.0.1, 2026-12-01): gauge
+> SOC read, charging + on-line reported, Windows battery APIs agree, 16 min
+> with 0 I2C errors and no CPU change. **Not verified**: taskbar icon,
+> unplugged/discharging path, accuracy of the percentage, sleep/resume,
+> reboot. Details: [docs/BRINGUP_RESULTS.md](docs/BRINGUP_RESULTS.md).
 
 ## Hardware (TypixDeck 0720 carrier, CM5)
 
@@ -149,6 +151,7 @@ No reboot needed. Logs: `C:\ProgramData\Stc3117Batt\install.log`.
 | `UseVoltageEstimate` | 1 | 0 = report unknown instead of an estimate when unseeded |
 | `AcceptI2c6Function` | 1 | 0 = refuse pins left on FUNCSEL 3 |
 | `ForcePinClaim` | 0 | 1 = take the pins whatever their function |
+| `ProbeOnly` | 0 | 1 = map RP1 and record the GPIO38/39 state in `DiagBoot*`, claim nothing, no I2C (read-only pre-check) |
 
 Changes apply when the device restarts (`pnputil /restart-device`).
 

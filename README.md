@@ -27,7 +27,7 @@ Goodix GT911 capacitive touch controller.
 |---|---|---|---|
 | Touch: GT911 as a HID touch screen (VHF) | [`touch-gt911`](touch-gt911/README.md) | **works** in the root-enumerated polling mode: Windows shows a 5-point "HID-compliant touch screen", and the desktop was operated by finger (tap, sign-in, normal use) on the real device. **Untested**: 2-5 simultaneous contacts, the ACPI/SPB mode, interrupt-driven reporting, sleep/resume | MIT |
 | Touch: ACPI node for the SPB/interrupt mode | [`uefi`](uefi/README.md) | optional firmware patch, **untested** on hardware | BSD-2-Clause-Patent |
-| Battery: STC3117 fuel gauge as a Windows system battery | [`battery-stc3117`](battery-stc3117/README.md) | **compiled only** (0 warnings, `-Analyze` clean), not yet run on a device | MIT |
+| Battery: STC3117 fuel gauge as a Windows system battery | [`battery-stc3117`](battery-stc3117/README.md) | **works** on the device while charging: gauge SOC, charging/AC state, Windows battery APIs agree, 16 min without I2C errors. **Untested**: taskbar icon (not looked at), unplugged/discharging path, sleep/resume | MIT |
 | Display: built-in DPI panel | - | the panel is lit in Windows by an RP1 DPI UEFI GOP patch (firmware framebuffer, no Windows display driver); that patch is **not published here yet** | - |
 
 Details, settings and diagnostics are in the driver's README.

@@ -133,6 +133,7 @@ static VOID ReadConfig(PDEVICE_CONTEXT Ctx)
         c->UseVoltageEstimate = QueryULong(key, L"UseVoltageEstimate", c->UseVoltageEstimate);
         c->ForcePinClaim = QueryULong(key, L"ForcePinClaim", 0);
         c->AcceptI2c6Function = QueryULong(key, L"AcceptI2c6Function", c->AcceptI2c6Function);
+        c->ProbeOnly = QueryULong(key, L"ProbeOnly", 0);
         WdfRegistryClose(key);
     }
     c->HalfPeriodUs = Clamp(c->HalfPeriodUs, 2, 50);

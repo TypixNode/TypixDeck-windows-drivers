@@ -14,7 +14,7 @@ Class       = Battery
 ClassGuid   = {72631e54-78a4-11d0-bcf7-00aa00b7b32a}
 Provider    = %ProviderName%
 CatalogFile = stc3117batt.cat
-DriverVer   = 12/01/2026,0.1.0.0
+DriverVer   = 12/01/2026,0.1.0.1
 PnpLockdown = 1
 
 [Manufacturer]
@@ -74,6 +74,7 @@ HKR,Parameters,ChargeThresholdMa,0x00010003,20
 HKR,Parameters,OnlineThresholdMa,0x00010003,80
 HKR,Parameters,UseVoltageEstimate,0x00010003,1
 HKR,Parameters,AcceptI2c6Function,0x00010003,1
+HKR,Parameters,ProbeOnly,0x00010003,0
 
 [Stc3117_Install.NT.Wdf]
 KmdfService = Stc3117Batt, Stc3117_WdfSection

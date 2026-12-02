@@ -217,6 +217,11 @@ NTSTATUS Rp1Open(PDEVICE_CONTEXT Ctx)
     r->Mapped = TRUE;
 
     Rp1WritePinDiag(Ctx, L"DiagBoot");
+    if (Ctx->Cfg.ProbeOnly) {
+        BtDiagString(L"DiagState", L"probe only (ProbeOnly=1): GPIO38/39 state in DiagBoot*, nothing claimed or written");
+        Rp1Close(Ctx);
+        return STATUS_DEVICE_BUSY;
+    }
 
     out = Rd(r->Rio2, RIO_OUT);
     oe = Rd(r->Rio2, RIO_OE);

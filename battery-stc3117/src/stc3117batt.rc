@@ -3,8 +3,8 @@
 #include <ntverp.h>
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION    0,1,0,0
- PRODUCTVERSION 0,1,0,0
+ FILEVERSION    0,1,0,1
+ PRODUCTVERSION 0,1,0,1
  FILEFLAGSMASK  VS_FFI_FILEFLAGSMASK
  FILEFLAGS      0
  FILEOS         VOS_NT_WINDOWS32
@@ -17,12 +17,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName",      "TypixNode"
             VALUE "FileDescription",  "TypixDeck STC3117 battery (battery class miniport)"
-            VALUE "FileVersion",      "0.1.0.0"
+            VALUE "FileVersion",      "0.1.0.1"
             VALUE "InternalName",     "stc3117batt.sys"
             VALUE "LegalCopyright",   "Copyright (c) 2026 TypixNode, MIT License"
             VALUE "OriginalFilename", "stc3117batt.sys"
             VALUE "ProductName",      "TypixDeck Windows drivers"
-            VALUE "ProductVersion",   "0.1.0.0"
+            VALUE "ProductVersion",   "0.1.0.1"
         END
     END
     BLOCK "VarFileInfo"

@@ -25,7 +25,7 @@ Module 5 載板，搭配 3.2 吋 1024x768 RGB DPI 螢幕與 Goodix GT911 電容�
 |---|---|---|---|
 | 觸控：GT911 呈現為 HID 觸控螢幕（VHF） | [`touch-gt911`](touch-gt911/README.zh-TW.md) | root 列舉輪詢模式**可用**：Windows 出現 5 點「HID-compliant touch screen」，實機用手指點選、登入、正常操作桌面。**未測**：2–5 點同時觸控、ACPI／SPB 模式、中斷驅動回報、睡眠／喚醒 | MIT |
 | 觸控：SPB／中斷模式用的 ACPI 節點 | [`uefi`](uefi/README.md) | 選用的韌體修補，**尚未在實機測試** | BSD-2-Clause-Patent |
-| 電池：STC3117 電量計呈現為 Windows 系統電池 | [`battery-stc3117`](battery-stc3117/README.zh-TW.md) | **只編譯過**（0 warning、`-Analyze` 乾淨），尚未上實機 | MIT |
+| 電池：STC3117 電量計呈現為 Windows 系統電池 | [`battery-stc3117`](battery-stc3117/README.zh-TW.md) | 實機充電中**可用**：晶片 SOC、充電／接電狀態、Windows 電池 API 一致，16 分鐘無 I2C 錯誤。**未測**：工作列圖示（沒人看螢幕）、拔電放電路徑、睡眠喚醒 | MIT |
 | 顯示：內建 DPI 螢幕 | - | Windows 下螢幕是靠 RP1 DPI 的 UEFI GOP 修補點亮的（韌體 framebuffer，沒有 Windows 顯示驅動）；這個修補**還沒在這裡公開** | - |
 
 設定與診斷見驅動的 README。

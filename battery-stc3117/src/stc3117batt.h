@@ -69,6 +69,7 @@ typedef struct _BT_CONFIG {
     ULONG UseVoltageEstimate;    // 1 = estimate from voltage when the gauge is not seeded
     ULONG ForcePinClaim;         // 1 = take GPIO38/39 whatever their function
     ULONG AcceptI2c6Function;    // 1 = GPIO38/39 on FUNCSEL 3 (RP1 I2C6, no Windows driver) may be taken
+    ULONG ProbeOnly;             // 1 = map RP1, record GPIO38/39 state (DiagBoot*), claim nothing, no I2C
 } BT_CONFIG;
 
 typedef struct _BT_RP1 {

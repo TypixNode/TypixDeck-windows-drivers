@@ -9,8 +9,9 @@ KMDF **電池類別 miniport**（掛在系統內建的 `battc.sys` 上），讀 
 `GetSystemPowerStatus`、`Win32_Battery`、`powercfg /batteryreport` 都看得到。
 沒有使用者模式程式，也沒有排程工作。
 
-> **狀態：只編譯過。** WDK 10.0.26100 編譯（`/W4 /WX` 0 error 0 warning；`-Analyze`
-> 0 warning）。**尚未在實機上跑過**，以下關於執行時行為的描述都是設計，不是實測。
+> **狀態：實機充電中可用**（0.1.0.1，2026-12-01）：讀到晶片 SOC、回報充電＋接電，
+> Windows 各電池 API 一致，16 分鐘 0 次 I2C 錯誤、CPU 無變化。**未驗證**：工作列圖示、
+> 拔電放電路徑、百分比準確度、睡眠喚醒、重開機。詳見 [docs/BRINGUP_RESULTS.md](docs/BRINGUP_RESULTS.md)。
 
 ## 硬體（TypixDeck 0720 載板，CM5）
 
