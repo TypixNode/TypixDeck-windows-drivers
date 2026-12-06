@@ -16,7 +16,7 @@ RP1 GPIO10/11、INT 接 GPIO27），但 HID 與 GT911 的部分是通用的。
 
 測試系統：Compute Module 5 Lite（BCM2712 D0）＋ TypixDeck 0720 載板，Windows 11
 ARM64 26200，damian5466/rpi5-uefi 21c5034 ＋
-[rpi-windows-arm64-drivers](https://github.com/eggfly/rpi-windows-arm64-drivers) 的
+[rpi-windows-arm64-drivers](https://github.com/TypixNode/rpi-windows-arm64-drivers) 的
 `uefi/edk2-platforms-cm5-wifi-base.patch` ＋（尚未公開的）RP1 DPI GOP 修補，ACPI 模式，
 damian5466 的「experimental」RP1 驅動（Pi5Gpio、Pi5I2c），驅動版本 0.1.0.1，測試簽章。
 那一版預設開著觸控記錄檔；0.1.0.2 改了記錄檔預設（關閉、換路徑）並會自動建立記錄檔目錄。

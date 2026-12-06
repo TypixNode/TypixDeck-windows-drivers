@@ -40,7 +40,7 @@ patch -p1 < /path/to/edk2-platforms-typixdeck-gt911-acpi.patch
 ```
 
 The build scripts and the CM5 Wi-Fi firmware patch live in the generic
-collection, [rpi-windows-arm64-drivers `uefi/`](https://github.com/eggfly/rpi-windows-arm64-drivers/tree/main/uefi).
+collection, [rpi-windows-arm64-drivers `uefi/`](https://github.com/TypixNode/rpi-windows-arm64-drivers/tree/main/uefi).
 
 ## 繁體中文
 

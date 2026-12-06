@@ -20,7 +20,7 @@ GT911 parts are generic.
 Test system: Compute Module 5 Lite (BCM2712 D0) on the TypixDeck 0720
 carrier, Windows 11 ARM64 build 26200, damian5466/rpi5-uefi 21c5034 +
 `uefi/edk2-platforms-cm5-wifi-base.patch` from
-[rpi-windows-arm64-drivers](https://github.com/eggfly/rpi-windows-arm64-drivers) +
+[rpi-windows-arm64-drivers](https://github.com/TypixNode/rpi-windows-arm64-drivers) +
 the (not yet published) RP1 DPI GOP patch, ACPI mode, damian5466
 "experimental" RP1 drivers (Pi5Gpio, Pi5I2c), driver 0.1.0.1, test-signed.
 That binary had the contact log on by default; 0.1.0.2 changed the log default

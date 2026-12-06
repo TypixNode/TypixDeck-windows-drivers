@@ -32,7 +32,7 @@ Module 5 載板，搭配 3.2 吋 1024x768 RGB DPI 螢幕與 Goodix GT911 電容�
 
 ## 和 rpi-windows-arm64-drivers 的關係
 
-[rpi-windows-arm64-drivers](https://github.com/eggfly/rpi-windows-arm64-drivers)
+[rpi-windows-arm64-drivers](https://github.com/TypixNode/rpi-windows-arm64-drivers)
 是給 Raspberry Pi 板子用的通用驅動集（Wi-Fi CYW43455、CM5 Wi-Fi 韌體修補、USB 等），
 TypixDeck 也需要那些。本存放庫只放 TypixDeck 載板專屬的東西（腳位分配、螢幕、觸控晶片）。
 觸控驅動最早在那個驅動集裡開發，之後搬到這裡。

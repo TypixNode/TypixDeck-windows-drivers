@@ -32,7 +32,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\new_test_cert.ps1
 code-signing certificate `CN=TypixDeck Test Driver Signing` in
 `LocalMachine\My` and trusts it in `Root` and `TrustedPublisher`. The install
 script also accepts the test certificates created by
-[rpi-windows-arm64-drivers](https://github.com/eggfly/rpi-windows-arm64-drivers),
+[rpi-windows-arm64-drivers](https://github.com/TypixNode/rpi-windows-arm64-drivers),
 so a device set up for that collection needs no second certificate.
 
 ## 4. Touch driver

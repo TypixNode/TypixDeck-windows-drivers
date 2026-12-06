@@ -34,7 +34,7 @@ Details, settings and diagnostics are in the driver's README.
 
 ## Relation to rpi-windows-arm64-drivers
 
-[rpi-windows-arm64-drivers](https://github.com/eggfly/rpi-windows-arm64-drivers)
+[rpi-windows-arm64-drivers](https://github.com/TypixNode/rpi-windows-arm64-drivers)
 is the generic collection for Raspberry Pi boards (Wi-Fi CYW43455, the CM5 Wi-Fi
 firmware patch, USB, and so on). A TypixDeck needs those too. This repository
 holds only what is specific to the TypixDeck carrier (pin assignment, panel,
